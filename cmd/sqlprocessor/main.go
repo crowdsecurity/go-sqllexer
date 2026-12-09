@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/DataDog/go-sqllexer"
+	"github.com/crowdsecurity/go-sqllexer"
 )
 
 // execComments mirrors -executable-comments. It is read-only after flag

@@ -9,7 +9,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/DataDog/go-sqllexer"
+	"github.com/crowdsecurity/go-sqllexer"
 )
 
 // ObfuscatorConfig holds all obfuscator-related CLI flags
