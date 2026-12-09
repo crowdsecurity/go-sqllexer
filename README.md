@@ -16,14 +16,14 @@ This repository contains a hand written SQL Lexer that tokenizes SQL queries wit
 ### As a Library
 
 ```bash
-go get github.com/DataDog/go-sqllexer
+go get github.com/crowdsecurity/go-sqllexer
 ```
 
 ### As a Command-Line Tool
 
 ```bash
 # Clone the repository
-git clone https://github.com/DataDog/go-sqllexer.git
+git clone https://github.com/crowdsecurity/go-sqllexer.git
 cd go-sqllexer
 
 # Build the binary
@@ -38,7 +38,7 @@ make install
 ### Tokenize
 
 ```go
-import "github.com/DataDog/go-sqllexer"
+import "github.com/crowdsecurity/go-sqllexer"
 
 func main() {
     query := "SELECT * FROM users WHERE id = 1"
@@ -58,7 +58,7 @@ func main() {
 ```go
 import (
     "fmt"
-    "github.com/DataDog/go-sqllexer"
+    "github.com/crowdsecurity/go-sqllexer"
 )
 
 func main() {
@@ -75,7 +75,7 @@ func main() {
 ```go
 import (
     "fmt"
-    "github.com/DataDog/go-sqllexer"
+    "github.com/crowdsecurity/go-sqllexer"
 )
 
 func main() {

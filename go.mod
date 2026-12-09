@@ -1,6 +1,4 @@
-module github.com/DataDog/go-sqllexer
-
-retract v0.1.0 // This version had memory leaks and should not be used
+module github.com/crowdsecurity/go-sqllexer
 
 go 1.25
 
