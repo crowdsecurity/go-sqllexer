@@ -1326,6 +1326,135 @@ here */`,
 				{COMMAND, "select"},
 			},
 		},
+		{
+			name:  "an unterminated comment runs to EOF",
+			input: "1 OR 1=1 /* rest",
+			expected: []TokenSpec{
+				{NUMBER, "1"},
+				{SPACE, " "},
+				{KEYWORD, "OR"},
+				{SPACE, " "},
+				{NUMBER, "1"},
+				{OPERATOR, "="},
+				{NUMBER, "1"},
+				{SPACE, " "},
+				{MULTILINE_COMMENT, "/* rest"},
+			},
+		},
+		{
+			name:  "a bare comment opener at EOF",
+			input: "1/*",
+			expected: []TokenSpec{
+				{NUMBER, "1"},
+				{MULTILINE_COMMENT, "/*"},
+			},
+		},
+		{
+			name:      "an unterminated plain comment with executable comments off",
+			input:     "/*!50000union",
+			lexerOpts: []lexerOption{WithExecutableComments(false)},
+			expected: []TokenSpec{
+				{MULTILINE_COMMENT, "/*!50000union"},
+			},
+		},
+		{
+			name:  "xor is a keyword",
+			input: "1 xor 1=1",
+			expected: []TokenSpec{
+				{NUMBER, "1"},
+				{SPACE, " "},
+				{KEYWORD, "xor"},
+				{SPACE, " "},
+				{NUMBER, "1"},
+				{OPERATOR, "="},
+				{NUMBER, "1"},
+			},
+		},
+		{
+			name:  "mysql word operators are keywords",
+			input: "1 DIV 1 mod 1 RLIKE 1 regexp 1 SOUNDS LIKE 1 COLLATE x BINARY 1 INTERVAL 1",
+			expected: []TokenSpec{
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "DIV"}, {SPACE, " "},
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "mod"}, {SPACE, " "},
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "RLIKE"}, {SPACE, " "},
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "regexp"}, {SPACE, " "},
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "SOUNDS"}, {SPACE, " "}, {KEYWORD, "LIKE"}, {SPACE, " "},
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "COLLATE"}, {SPACE, " "},
+				{IDENT, "x"}, {SPACE, " "}, {KEYWORD, "BINARY"}, {SPACE, " "},
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "INTERVAL"}, {SPACE, " "},
+				{NUMBER, "1"},
+			},
+		},
+		{
+			name:  "case when then are keywords",
+			input: "case when 1 then 2 end",
+			expected: []TokenSpec{
+				{KEYWORD, "case"}, {SPACE, " "}, {KEYWORD, "when"}, {SPACE, " "},
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "then"}, {SPACE, " "},
+				{NUMBER, "2"}, {SPACE, " "}, {KEYWORD, "end"},
+			},
+		},
+		{
+			name:  "names that start with a word operator stay identifiers",
+			input: "modified_at divider whenever REGEXP_LIKE(x)",
+			expected: []TokenSpec{
+				{IDENT, "modified_at"}, {SPACE, " "}, {IDENT, "divider"}, {SPACE, " "},
+				{IDENT, "whenever"}, {SPACE, " "}, {FUNCTION, "REGEXP_LIKE"},
+				{PUNCTUATION, "("}, {IDENT, "x"}, {PUNCTUATION, ")"},
+			},
+		},
+		{
+			name:  "xor as a prefix stays an identifier",
+			input: "xorval",
+			expected: []TokenSpec{
+				{IDENT, "xorval"},
+			},
+		},
+		{
+			name:  "|| and && are logical operators",
+			input: "a || b && c",
+			expected: []TokenSpec{
+				{IDENT, "a"},
+				{SPACE, " "},
+				{LOGICAL_OPERATOR, "||"},
+				{SPACE, " "},
+				{IDENT, "b"},
+				{SPACE, " "},
+				{LOGICAL_OPERATOR, "&&"},
+				{SPACE, " "},
+				{IDENT, "c"},
+			},
+		},
+		{
+			name:  "a logical operator does not swallow a following sign",
+			input: "1||-1",
+			expected: []TokenSpec{
+				{NUMBER, "1"},
+				{LOGICAL_OPERATOR, "||"},
+				{NUMBER, "-1"},
+			},
+		},
+		{
+			name:  "single | and & stay plain operators",
+			input: "a|b&c",
+			expected: []TokenSpec{
+				{IDENT, "a"},
+				{OPERATOR, "|"},
+				{IDENT, "b"},
+				{OPERATOR, "&"},
+				{IDENT, "c"},
+			},
+		},
+		{
+			name:      "|| in postgres is still a logical operator",
+			input:     "a||'x'",
+			lexerOpts: []lexerOption{WithDBMS(DBMSPostgres)},
+			expected: []TokenSpec{
+				{IDENT, "a"},
+				{LOGICAL_OPERATOR, "||"},
+				{STRING, "'x'"},
+			},
+		},
 	}
 
 	for _, tt := range tests {
