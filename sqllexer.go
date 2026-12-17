@@ -35,6 +35,7 @@ const (
 	PROC_INDICATOR         // procedure indicator
 	CTE_INDICATOR          // CTE indicator
 	ALIAS_INDICATOR        // alias indicator
+	LOGICAL_OPERATOR       // || and &&
 )
 
 // Token represents a SQL token with its type and value.
@@ -575,6 +576,19 @@ func (s *Lexer) scanOperator(lastCh rune) *Token {
 		if ch == '@' {
 			s.next()
 			return s.emit(JSON_OP) // <@
+		}
+	case '|', '&':
+		// || and && are OR and AND in MySQL. Elsewhere || concatenates and
+		// && is PostgreSQL's array overlap, but which one is meant depends
+		// on a backend the caller may not know, and reading them as plain
+		// operators hides `' || 1=1` from anything looking for a boolean
+		// injection. Like # above, the reading that cannot be bypassed wins.
+		//
+		// The pair is a token on its own, so `1||-1` does not fold the sign
+		// into it the way the loop below folds operator runs.
+		if ch == lastCh {
+			s.next()
+			return s.emit(LOGICAL_OPERATOR)
 		}
 	}
 

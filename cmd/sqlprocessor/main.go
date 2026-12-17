@@ -488,6 +488,8 @@ func tokenTypeName(t sqllexer.TokenType) string {
 		return "CTE_INDICATOR"
 	case sqllexer.ALIAS_INDICATOR:
 		return "ALIAS_INDICATOR"
+	case sqllexer.LOGICAL_OPERATOR:
+		return "LOGICAL_OPERATOR"
 	default:
 		return fmt.Sprintf("TokenType(%d)", int(t))
 	}
