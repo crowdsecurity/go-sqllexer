@@ -629,9 +629,11 @@ func (s *Lexer) scanMultiLineComment() *Token {
 			break
 		}
 		if isEOF(ch) {
-			// encountered EOF before closing comment
-			// this usually happens when the comment is truncated
-			return s.emit(ERROR)
+			// An unclosed comment runs to the end of the input. That is what
+			// a truncated query looks like, and it is also the classic
+			// injection tail (`1 OR 1=1 /*`) that comments out the rest of
+			// the statement, so it is a comment, not an error.
+			break
 		}
 		ch = s.next()
 	}
