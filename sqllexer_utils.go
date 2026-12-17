@@ -132,6 +132,20 @@ var keywords = []string{
 	"VALUES",
 	"VIEW",
 	"WHERE",
+	"XOR", // MySQL logical exclusive or
+	// MySQL word operators, from the operator precedence table. They read like
+	// ordinary words, so without these a payload such as `1 RLIKE 1` or
+	// `1 DIV 0` lexes as NUMBER IDENT NUMBER and hides the operator.
+	"BINARY",
+	"COLLATE",
+	"DIV",
+	"INTERVAL",
+	"MOD",
+	"REGEXP",
+	"RLIKE",
+	"SOUNDS", // SOUNDS LIKE
+	"THEN",
+	"WHEN",
 	"CUBE",
 	"ROLLUP",
 	"LITERAL",
