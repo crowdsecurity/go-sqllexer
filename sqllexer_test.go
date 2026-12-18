@@ -1404,6 +1404,72 @@ here */`,
 			},
 		},
 		{
+			name:  "a keyword against a wildcard",
+			input: "select*from users",
+			expected: []TokenSpec{
+				{COMMAND, "select"}, {WILDCARD, "*"}, {KEYWORD, "from"}, {SPACE, " "}, {IDENT, "users"},
+			},
+		},
+		{
+			name:  "a keyword against a signed number",
+			input: "1 or-1",
+			expected: []TokenSpec{
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "or"}, {NUMBER, "-1"},
+			},
+		},
+		{
+			name:  "a keyword against a unary operator",
+			input: "1 or!1 and~1",
+			expected: []TokenSpec{
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "or"}, {OPERATOR, "!"}, {NUMBER, "1"},
+				{SPACE, " "}, {KEYWORD, "and"}, {OPERATOR, "~"}, {NUMBER, "1"},
+			},
+		},
+		{
+			name:  "a keyword against a comment",
+			input: "1 union#x\n",
+			expected: []TokenSpec{
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "union"}, {COMMENT, "#x"}, {SPACE, "\n"},
+			},
+		},
+		{
+			name:  "a keyword against a variable",
+			input: "1 or@x",
+			expected: []TokenSpec{
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "or"}, {BIND_PARAMETER, "@x"},
+			},
+		},
+		{
+			name:  "a keyword against a string",
+			input: "1 or'1'='1'",
+			expected: []TokenSpec{
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "or"}, {STRING, "'1'"}, {OPERATOR, "="}, {STRING, "'1'"},
+			},
+		},
+		{
+			name:      "a keyword against a backtick identifier",
+			input:     "select`a`from t",
+			lexerOpts: []lexerOption{WithDBMS(DBMSMySQL)},
+			expected: []TokenSpec{
+				{COMMAND, "select"}, {QUOTED_IDENT, "`a`"}, {KEYWORD, "from"}, {SPACE, " "}, {IDENT, "t"},
+			},
+		},
+		{
+			name:  "a keyword against a cast",
+			input: "null::int",
+			expected: []TokenSpec{
+				{NULL, "null"}, {OPERATOR, "::"}, {IDENT, "int"},
+			},
+		},
+		{
+			name:  "a keyword followed by a word character is a longer name",
+			input: "orders select_1 or1 v$session",
+			expected: []TokenSpec{
+				{IDENT, "orders"}, {SPACE, " "}, {IDENT, "select_1"}, {SPACE, " "},
+				{IDENT, "or1"}, {SPACE, " "}, {IDENT, "v$session"},
+			},
+		},
+		{
 			name:  "xor as a prefix stays an identifier",
 			input: "xorval",
 			expected: []TokenSpec{
@@ -1851,7 +1917,7 @@ func TestLexerNulByte(t *testing.T) {
 			expected: []TokenSpec{
 				{NUMBER, "1"},
 				{SPACE, " "},
-				{IDENT, "UNION"},
+				{KEYWORD, "UNION"},
 				{UNKNOWN, "\x00"},
 				{COMMAND, "SELECT"},
 				{SPACE, " "},
@@ -1899,9 +1965,9 @@ func TestLexerNulByte(t *testing.T) {
 			expected: []TokenSpec{
 				{NUMBER, "1"},
 				{UNKNOWN, "\x00"},
-				{IDENT, "UNION"},
+				{KEYWORD, "UNION"},
 				{UNKNOWN, "\x00"},
-				{IDENT, "SELECT"},
+				{COMMAND, "SELECT"},
 				{UNKNOWN, "\x00"},
 				{NUMBER, "1"},
 			},

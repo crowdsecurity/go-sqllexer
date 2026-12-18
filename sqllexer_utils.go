@@ -417,6 +417,13 @@ func isLetter(ch rune) bool {
 		(ch > 127 && unicode.IsLetter(ch))
 }
 
+// isWordContinuation reports whether ch extends the word before it, so that a
+// keyword followed by it is really the prefix of a longer name (orders,
+// select_1, v$session) rather than the keyword itself.
+func isWordContinuation(ch rune) bool {
+	return isLetter(ch) || isDigit(ch) || ch == '$'
+}
+
 // isAlphaNumeric checks if a rune is an ASCII letter (a-z or A-Z), digit (0-9), or unicode number
 func isAlphaNumeric(ch rune) bool {
 	return isLetter(ch) || isDigit(ch) ||

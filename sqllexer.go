@@ -450,9 +450,13 @@ func (s *Lexer) scanIdentifier(ch rune) *Token {
 		}
 	}
 
-	// If we found a complete keyword and next char is whitespace
-	if node.isEnd && (isPunctuation(ch) || isSpace(ch) || isMultiLineComment(ch, s.lookAhead(1)) ||
-		s.atExecCommentClose(ch) || isEOF(ch)) {
+	// A complete keyword counts as one unless the next rune would carry the
+	// word on. Anything else ends it: space, punctuation, a comment, the
+	// close of an executable comment, EOF -- and also an operator, a quote
+	// or a backtick, which is what filter evasion leans on. MySQL reads
+	// `select*from`, `1 or-1`, `or!1` and `union'x'` as the keyword, so they
+	// must not decay to an IDENT that looks like any other word.
+	if node.isEnd && !isWordContinuation(ch) {
 		s.cursor = pos + 1 // Include the last matched character
 		s.isTableIndicator = node.isTableIndicator
 		return s.emit(node.tokenType)
