@@ -1470,6 +1470,14 @@ here */`,
 			},
 		},
 		{
+			name:  "vertical tab and form feed are whitespace",
+			input: "1\vunion\fselect\v\f1",
+			expected: []TokenSpec{
+				{NUMBER, "1"}, {SPACE, "\v"}, {KEYWORD, "union"}, {SPACE, "\f"},
+				{COMMAND, "select"}, {SPACE, "\v\f"}, {NUMBER, "1"},
+			},
+		},
+		{
 			name:  "xor as a prefix stays an identifier",
 			input: "xorval",
 			expected: []TokenSpec{

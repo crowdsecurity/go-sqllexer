@@ -401,9 +401,11 @@ func isExpontent(ch rune) bool {
 	return ch == 'e' || ch == 'E'
 }
 
-// isSpace checks if a rune is a space or newline
+// isSpace checks if a rune is whitespace. Vertical tab and form feed count:
+// MySQL separates tokens with them, so `union%0bselect` is a UNION SELECT and
+// must not lex as anything else.
 func isSpace(ch rune) bool {
-	return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r'
+	return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\v' || ch == '\f'
 }
 
 // isAsciiLetter checks if a rune is an ASCII letter (a-z or A-Z)
