@@ -11,7 +11,7 @@ import (
 // two that "encode" and "encode-marked" produce.
 
 func TestTokenizeLineTypesOnly(t *testing.T) {
-	// Input reaches this function already stripped of quotes by readLine.
+	// Input reaches this function with its quotes already blanked by readLine.
 	for _, tc := range []struct{ in, want string }{
 		{"anything OR x=x", "IDENT SPACE KEYWORD SPACE IDENT OPERATOR IDENT"},
 		{"SELECT * FROM t", "COMMAND SPACE WILDCARD SPACE KEYWORD SPACE IDENT"},
@@ -44,9 +44,9 @@ func TestTokenizeLineTypesOnlyMarked(t *testing.T) {
 // strip a quoted tautology and an ordinary phrase are the same sequence, so
 // nothing downstream can tell them apart.
 func TestMarkedSeparatesWhatTheStripCannot(t *testing.T) {
-	const attack, benign = "anything' OR 'x'='x", "anything or x=x"
+	const attack, benign = "anything' OR 'x'='x", "anything or x = x"
 	strip := func(s string) string {
-		return tokenizeLineTypesOnly(strings.NewReplacer("'", "", `"`, "").Replace(s))
+		return tokenizeLineTypesOnly(blankQuotes(s))
 	}
 	if strip(attack) != strip(benign) {
 		t.Fatalf("premise no longer holds: the strip already separates these")
@@ -78,7 +78,7 @@ func TestReadLineStripQuotesFlag(t *testing.T) {
 		strip bool
 		want  string
 	}{
-		{true, "1 OR 1=1"},
+		{true, "1  OR  1 = 1"},
 		{false, "1' OR '1'='1"},
 	} {
 		got, err := readLine(bufio.NewReader(strings.NewReader(line)), tc.strip)
@@ -87,6 +87,31 @@ func TestReadLineStripQuotesFlag(t *testing.T) {
 		}
 		if got != tc.want {
 			t.Errorf("readLine(strip=%v) = %q, want %q", tc.strip, got, tc.want)
+		}
+	}
+}
+
+// TestBlankQuotesKeepsTokenBoundaries pins why a quote becomes a space and not
+// nothing: deleting it fuses the tokens on either side into ones the payload
+// never contained, and some of those hide the payload altogether.
+func TestBlankQuotesKeepsTokenBoundaries(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		// Fused words: the keyword became part of an identifier.
+		// A closing quote at the end leaves a trailing SPACE, which is all
+		// that is left to tell `admin'` from `admin`.
+		{`1 or"a"`, "NUMBER SPACE KEYWORD SPACE IDENT SPACE"},
+		{"1'or'1'='1", "NUMBER SPACE KEYWORD SPACE NUMBER SPACE OPERATOR SPACE NUMBER"},
+		// Fused operators: a comment opened that swallowed the rest.
+		{"1-'-'union select pw", "NUMBER OPERATOR SPACE OPERATOR SPACE KEYWORD SPACE COMMAND SPACE IDENT"},
+		{"1/'*'union select pw", "NUMBER OPERATOR SPACE WILDCARD SPACE KEYWORD SPACE COMMAND SPACE IDENT"},
+		// A comment right after a quote still reads as one.
+		{"admin'#", "IDENT SPACE COMMENT"},
+		{"admin'--", "IDENT SPACE COMMENT"},
+		// A quote inside a comment does not end it.
+		{"1 -- it's fine", "NUMBER SPACE COMMENT"},
+	} {
+		if got := tokenizeLineTypesOnly(blankQuotes(tc.in)); got != tc.want {
+			t.Errorf("blankQuotes(%q)\n   got:  %s\n   want: %s", tc.in, got, tc.want)
 		}
 	}
 }

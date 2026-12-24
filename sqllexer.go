@@ -35,6 +35,7 @@ const (
 	PROC_INDICATOR         // procedure indicator
 	CTE_INDICATOR          // CTE indicator
 	ALIAS_INDICATOR        // alias indicator
+	LOGICAL_OPERATOR       // || and &&
 )
 
 // Token represents a SQL token with its type and value.
@@ -449,9 +450,13 @@ func (s *Lexer) scanIdentifier(ch rune) *Token {
 		}
 	}
 
-	// If we found a complete keyword and next char is whitespace
-	if node.isEnd && (isPunctuation(ch) || isSpace(ch) || isMultiLineComment(ch, s.lookAhead(1)) ||
-		s.atExecCommentClose(ch) || isEOF(ch)) {
+	// A complete keyword counts as one unless the next rune would carry the
+	// word on. Anything else ends it: space, punctuation, a comment, the
+	// close of an executable comment, EOF -- and also an operator, a quote
+	// or a backtick, which is what filter evasion leans on. MySQL reads
+	// `select*from`, `1 or-1`, `or!1` and `union'x'` as the keyword, so they
+	// must not decay to an IDENT that looks like any other word.
+	if node.isEnd && !isWordContinuation(ch) {
 		s.cursor = pos + 1 // Include the last matched character
 		s.isTableIndicator = node.isTableIndicator
 		return s.emit(node.tokenType)
@@ -576,6 +581,19 @@ func (s *Lexer) scanOperator(lastCh rune) *Token {
 			s.next()
 			return s.emit(JSON_OP) // <@
 		}
+	case '|', '&':
+		// || and && are OR and AND in MySQL. Elsewhere || concatenates and
+		// && is PostgreSQL's array overlap, but which one is meant depends
+		// on a backend the caller may not know, and reading them as plain
+		// operators hides `' || 1=1` from anything looking for a boolean
+		// injection. Like # above, the reading that cannot be bypassed wins.
+		//
+		// The pair is a token on its own, so `1||-1` does not fold the sign
+		// into it the way the loop below folds operator runs.
+		if ch == lastCh {
+			s.next()
+			return s.emit(LOGICAL_OPERATOR)
+		}
 	}
 
 	for isOperator(ch) && !(lastCh == '=' && (ch == '?' || ch == '@')) {
@@ -615,9 +633,11 @@ func (s *Lexer) scanMultiLineComment() *Token {
 			break
 		}
 		if isEOF(ch) {
-			// encountered EOF before closing comment
-			// this usually happens when the comment is truncated
-			return s.emit(ERROR)
+			// An unclosed comment runs to the end of the input. That is what
+			// a truncated query looks like, and it is also the classic
+			// injection tail (`1 OR 1=1 /*`) that comments out the rest of
+			// the statement, so it is a comment, not an error.
+			break
 		}
 		ch = s.next()
 	}

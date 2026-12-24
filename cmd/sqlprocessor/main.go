@@ -340,10 +340,10 @@ func tokenizeLineTypesOnly(line string) string {
 // tokenizeLineTypesOnlyMarked is tokenizeLineTypesOnly with quote positions
 // preserved as a QUOTE token.
 //
-// Deleting quotes stops a dangling one swallowing the input, but it also erases
+// Blanking quotes stops a dangling one swallowing the input, but it also erases
 // the most common injection shape there is. After the strip,
 //
-//	"anything' OR 'x'='x"  and  "anything or x=x"
+//	"anything' OR 'x'='x"  and  "anything or x = x"
 //
 // are the same token sequence, so nothing downstream can tell an attack from an
 // ordinary phrase. Here the line is split *at* each quote, each segment lexed
@@ -353,11 +353,11 @@ func tokenizeLineTypesOnly(line string) string {
 //
 // A quote still never reaches the lexer, so the swallowing problem stays fixed.
 // This is a different feature encoding, not a refinement of the other one: a
-// quote becomes a lexical boundary, so `12'34` is NUMBER QUOTE NUMBER here and a
-// single NUMBER under the strip. A model trained on one cannot score the other.
+// quote becomes a QUOTE token, so `12'34` is NUMBER QUOTE NUMBER here and
+// NUMBER SPACE NUMBER under the strip. A model trained on one cannot score the other.
 //
 // Callers must read this line with readLine(reader, false); with the quotes
-// already deleted it degrades to tokenizeLineTypesOnly.
+// already blanked it degrades to tokenizeLineTypesOnly.
 func tokenizeLineTypesOnlyMarked(line string) string {
 	var types []string
 	start := 0
@@ -488,13 +488,15 @@ func tokenTypeName(t sqllexer.TokenType) string {
 		return "CTE_INDICATOR"
 	case sqllexer.ALIAS_INDICATOR:
 		return "ALIAS_INDICATOR"
+	case sqllexer.LOGICAL_OPERATOR:
+		return "LOGICAL_OPERATOR"
 	default:
 		return fmt.Sprintf("TokenType(%d)", int(t))
 	}
 }
 
 // readLine reads one JSONL record. stripQuotes selects the feature encoding's
-// preprocessing: true deletes quotes before lexing (the "encode" contract),
+// preprocessing: true blanks quotes before lexing (the "encode" contract),
 // false keeps them for a caller that marks their positions itself
 // ("encode-marked"). See tokenizeLineTypesOnlyMarked for why that matters.
 func readLine(reader *bufio.Reader, stripQuotes bool) (string, error) {
@@ -527,17 +529,35 @@ func readLine(reader *bufio.Reader, stripQuotes bool) (string, error) {
 		return "", fmt.Errorf("invalid JSONL input %q: %w", line, err)
 	}
 
-	// Quotes are stripped before lexing because SQLi payloads are full of
-	// unbalanced ones, and a single dangling quote makes the lexer swallow the
-	// whole remainder of the query into one INCOMPLETE_STRING or ERROR token --
-	// collapsing exactly the structure the model needs to see. Callers that run
-	// inference must apply the same strip or their features will not match.
 	s = strings.TrimSuffix(s, "\n")
 	s = strings.TrimSuffix(s, "\r")
 	if !stripQuotes {
 		return s, nil
 	}
-	s = strings.ReplaceAll(s, "'", "")
-	s = strings.ReplaceAll(s, "\"", "")
-	return s, nil
+	return blankQuotes(s), nil
+}
+
+// quoteBlanker replaces every single and double quote with one space.
+var quoteBlanker = strings.NewReplacer("'", " ", `"`, " ")
+
+// blankQuotes is the preprocessing behind every mode but encode-marked. Callers
+// that run inference must apply exactly this or their features will not match.
+//
+// Quotes have to go because SQLi payloads are full of unbalanced ones, and a
+// single dangling quote makes the lexer swallow the whole remainder of the
+// query into one INCOMPLETE_STRING or ERROR token -- collapsing exactly the
+// structure the model needs to see.
+//
+// They become a space rather than nothing because a quote is a token boundary,
+// and deleting it fuses its neighbours into tokens that were never there:
+//
+//	1 or"a"                  -> 1 ora      an IDENT where the OR was
+//	1'or'1'='1               -> 1or1=1     the same
+//	1-'-'union select pw     -> 1--union select pw
+//	                                       a comment that hides the payload
+//
+// A space keeps the boundary and costs a SPACE token, which the lexer folds
+// into any whitespace already there.
+func blankQuotes(s string) string {
+	return quoteBlanker.Replace(s)
 }

@@ -132,6 +132,20 @@ var keywords = []string{
 	"VALUES",
 	"VIEW",
 	"WHERE",
+	"XOR", // MySQL logical exclusive or
+	// MySQL word operators, from the operator precedence table. They read like
+	// ordinary words, so without these a payload such as `1 RLIKE 1` or
+	// `1 DIV 0` lexes as NUMBER IDENT NUMBER and hides the operator.
+	"BINARY",
+	"COLLATE",
+	"DIV",
+	"INTERVAL",
+	"MOD",
+	"REGEXP",
+	"RLIKE",
+	"SOUNDS", // SOUNDS LIKE
+	"THEN",
+	"WHEN",
 	"CUBE",
 	"ROLLUP",
 	"LITERAL",
@@ -387,9 +401,11 @@ func isExpontent(ch rune) bool {
 	return ch == 'e' || ch == 'E'
 }
 
-// isSpace checks if a rune is a space or newline
+// isSpace checks if a rune is whitespace. Vertical tab and form feed count:
+// MySQL separates tokens with them, so `union%0bselect` is a UNION SELECT and
+// must not lex as anything else.
 func isSpace(ch rune) bool {
-	return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r'
+	return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\v' || ch == '\f'
 }
 
 // isAsciiLetter checks if a rune is an ASCII letter (a-z or A-Z)
@@ -401,6 +417,13 @@ func isAsciiLetter(ch rune) bool {
 func isLetter(ch rune) bool {
 	return isAsciiLetter(ch) || ch == '_' ||
 		(ch > 127 && unicode.IsLetter(ch))
+}
+
+// isWordContinuation reports whether ch extends the word before it, so that a
+// keyword followed by it is really the prefix of a longer name (orders,
+// select_1, v$session) rather than the keyword itself.
+func isWordContinuation(ch rune) bool {
+	return isLetter(ch) || isDigit(ch) || ch == '$'
 }
 
 // isAlphaNumeric checks if a rune is an ASCII letter (a-z or A-Z), digit (0-9), or unicode number

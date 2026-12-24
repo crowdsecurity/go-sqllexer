@@ -1326,6 +1326,209 @@ here */`,
 				{COMMAND, "select"},
 			},
 		},
+		{
+			name:  "an unterminated comment runs to EOF",
+			input: "1 OR 1=1 /* rest",
+			expected: []TokenSpec{
+				{NUMBER, "1"},
+				{SPACE, " "},
+				{KEYWORD, "OR"},
+				{SPACE, " "},
+				{NUMBER, "1"},
+				{OPERATOR, "="},
+				{NUMBER, "1"},
+				{SPACE, " "},
+				{MULTILINE_COMMENT, "/* rest"},
+			},
+		},
+		{
+			name:  "a bare comment opener at EOF",
+			input: "1/*",
+			expected: []TokenSpec{
+				{NUMBER, "1"},
+				{MULTILINE_COMMENT, "/*"},
+			},
+		},
+		{
+			name:      "an unterminated plain comment with executable comments off",
+			input:     "/*!50000union",
+			lexerOpts: []lexerOption{WithExecutableComments(false)},
+			expected: []TokenSpec{
+				{MULTILINE_COMMENT, "/*!50000union"},
+			},
+		},
+		{
+			name:  "xor is a keyword",
+			input: "1 xor 1=1",
+			expected: []TokenSpec{
+				{NUMBER, "1"},
+				{SPACE, " "},
+				{KEYWORD, "xor"},
+				{SPACE, " "},
+				{NUMBER, "1"},
+				{OPERATOR, "="},
+				{NUMBER, "1"},
+			},
+		},
+		{
+			name:  "mysql word operators are keywords",
+			input: "1 DIV 1 mod 1 RLIKE 1 regexp 1 SOUNDS LIKE 1 COLLATE x BINARY 1 INTERVAL 1",
+			expected: []TokenSpec{
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "DIV"}, {SPACE, " "},
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "mod"}, {SPACE, " "},
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "RLIKE"}, {SPACE, " "},
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "regexp"}, {SPACE, " "},
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "SOUNDS"}, {SPACE, " "}, {KEYWORD, "LIKE"}, {SPACE, " "},
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "COLLATE"}, {SPACE, " "},
+				{IDENT, "x"}, {SPACE, " "}, {KEYWORD, "BINARY"}, {SPACE, " "},
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "INTERVAL"}, {SPACE, " "},
+				{NUMBER, "1"},
+			},
+		},
+		{
+			name:  "case when then are keywords",
+			input: "case when 1 then 2 end",
+			expected: []TokenSpec{
+				{KEYWORD, "case"}, {SPACE, " "}, {KEYWORD, "when"}, {SPACE, " "},
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "then"}, {SPACE, " "},
+				{NUMBER, "2"}, {SPACE, " "}, {KEYWORD, "end"},
+			},
+		},
+		{
+			name:  "names that start with a word operator stay identifiers",
+			input: "modified_at divider whenever REGEXP_LIKE(x)",
+			expected: []TokenSpec{
+				{IDENT, "modified_at"}, {SPACE, " "}, {IDENT, "divider"}, {SPACE, " "},
+				{IDENT, "whenever"}, {SPACE, " "}, {FUNCTION, "REGEXP_LIKE"},
+				{PUNCTUATION, "("}, {IDENT, "x"}, {PUNCTUATION, ")"},
+			},
+		},
+		{
+			name:  "a keyword against a wildcard",
+			input: "select*from users",
+			expected: []TokenSpec{
+				{COMMAND, "select"}, {WILDCARD, "*"}, {KEYWORD, "from"}, {SPACE, " "}, {IDENT, "users"},
+			},
+		},
+		{
+			name:  "a keyword against a signed number",
+			input: "1 or-1",
+			expected: []TokenSpec{
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "or"}, {NUMBER, "-1"},
+			},
+		},
+		{
+			name:  "a keyword against a unary operator",
+			input: "1 or!1 and~1",
+			expected: []TokenSpec{
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "or"}, {OPERATOR, "!"}, {NUMBER, "1"},
+				{SPACE, " "}, {KEYWORD, "and"}, {OPERATOR, "~"}, {NUMBER, "1"},
+			},
+		},
+		{
+			name:  "a keyword against a comment",
+			input: "1 union#x\n",
+			expected: []TokenSpec{
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "union"}, {COMMENT, "#x"}, {SPACE, "\n"},
+			},
+		},
+		{
+			name:  "a keyword against a variable",
+			input: "1 or@x",
+			expected: []TokenSpec{
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "or"}, {BIND_PARAMETER, "@x"},
+			},
+		},
+		{
+			name:  "a keyword against a string",
+			input: "1 or'1'='1'",
+			expected: []TokenSpec{
+				{NUMBER, "1"}, {SPACE, " "}, {KEYWORD, "or"}, {STRING, "'1'"}, {OPERATOR, "="}, {STRING, "'1'"},
+			},
+		},
+		{
+			name:      "a keyword against a backtick identifier",
+			input:     "select`a`from t",
+			lexerOpts: []lexerOption{WithDBMS(DBMSMySQL)},
+			expected: []TokenSpec{
+				{COMMAND, "select"}, {QUOTED_IDENT, "`a`"}, {KEYWORD, "from"}, {SPACE, " "}, {IDENT, "t"},
+			},
+		},
+		{
+			name:  "a keyword against a cast",
+			input: "null::int",
+			expected: []TokenSpec{
+				{NULL, "null"}, {OPERATOR, "::"}, {IDENT, "int"},
+			},
+		},
+		{
+			name:  "a keyword followed by a word character is a longer name",
+			input: "orders select_1 or1 v$session",
+			expected: []TokenSpec{
+				{IDENT, "orders"}, {SPACE, " "}, {IDENT, "select_1"}, {SPACE, " "},
+				{IDENT, "or1"}, {SPACE, " "}, {IDENT, "v$session"},
+			},
+		},
+		{
+			name:  "vertical tab and form feed are whitespace",
+			input: "1\vunion\fselect\v\f1",
+			expected: []TokenSpec{
+				{NUMBER, "1"}, {SPACE, "\v"}, {KEYWORD, "union"}, {SPACE, "\f"},
+				{COMMAND, "select"}, {SPACE, "\v\f"}, {NUMBER, "1"},
+			},
+		},
+		{
+			name:  "xor as a prefix stays an identifier",
+			input: "xorval",
+			expected: []TokenSpec{
+				{IDENT, "xorval"},
+			},
+		},
+		{
+			name:  "|| and && are logical operators",
+			input: "a || b && c",
+			expected: []TokenSpec{
+				{IDENT, "a"},
+				{SPACE, " "},
+				{LOGICAL_OPERATOR, "||"},
+				{SPACE, " "},
+				{IDENT, "b"},
+				{SPACE, " "},
+				{LOGICAL_OPERATOR, "&&"},
+				{SPACE, " "},
+				{IDENT, "c"},
+			},
+		},
+		{
+			name:  "a logical operator does not swallow a following sign",
+			input: "1||-1",
+			expected: []TokenSpec{
+				{NUMBER, "1"},
+				{LOGICAL_OPERATOR, "||"},
+				{NUMBER, "-1"},
+			},
+		},
+		{
+			name:  "single | and & stay plain operators",
+			input: "a|b&c",
+			expected: []TokenSpec{
+				{IDENT, "a"},
+				{OPERATOR, "|"},
+				{IDENT, "b"},
+				{OPERATOR, "&"},
+				{IDENT, "c"},
+			},
+		},
+		{
+			name:      "|| in postgres is still a logical operator",
+			input:     "a||'x'",
+			lexerOpts: []lexerOption{WithDBMS(DBMSPostgres)},
+			expected: []TokenSpec{
+				{IDENT, "a"},
+				{LOGICAL_OPERATOR, "||"},
+				{STRING, "'x'"},
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -1722,7 +1925,7 @@ func TestLexerNulByte(t *testing.T) {
 			expected: []TokenSpec{
 				{NUMBER, "1"},
 				{SPACE, " "},
-				{IDENT, "UNION"},
+				{KEYWORD, "UNION"},
 				{UNKNOWN, "\x00"},
 				{COMMAND, "SELECT"},
 				{SPACE, " "},
@@ -1770,9 +1973,9 @@ func TestLexerNulByte(t *testing.T) {
 			expected: []TokenSpec{
 				{NUMBER, "1"},
 				{UNKNOWN, "\x00"},
-				{IDENT, "UNION"},
+				{KEYWORD, "UNION"},
 				{UNKNOWN, "\x00"},
-				{IDENT, "SELECT"},
+				{COMMAND, "SELECT"},
 				{UNKNOWN, "\x00"},
 				{NUMBER, "1"},
 			},
